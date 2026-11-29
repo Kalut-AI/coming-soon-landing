@@ -1,0 +1,35 @@
+name: Subscription checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  subscription:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: landing_test
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306/tcp
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      KALUT_SUBSCRIBE_DB_HOST: 127.0.0.1;port=${{ job.services.mysql.ports[3306] }}
+      KALUT_SUBSCRIBE_DB_NAME: landing_test
+      KALUT_SUBSCRIBE_DB_USER: root
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PHP syntax and subscription responses
+        shell: bash
+        run: |
+          php -l subscribe.php
+          php -S 127.0.0.1:8080 > "$RUNNER_TEMP/php-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          endpoint=http://127.0.0.1:8080/subscribe.php
+          curl -fsS --retry 10 --retry-connrefused "$endpoint" | jq -e '.code == "method_not_allowed"'
+          curl -fsS -d email=invalid "$endpoint" | jq -e '.code == "invalid"'
+          curl -fsS -d email=reader@example.org "$endpoint" | jq -e '.success and .code == "inserted"'
+          curl -fsS -d email=reader@example.org "$endpoint" | jq -e '.code == "duplicate"'
