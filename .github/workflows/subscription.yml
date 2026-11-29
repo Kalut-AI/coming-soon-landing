@@ -15,13 +15,13 @@ jobs:
         ports:
           - 3306/tcp
         options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=3s --health-retries=20
-    env:
-      KALUT_SUBSCRIBE_DB_HOST: 127.0.0.1;port=${{ job.services.mysql.ports[3306] }}
-      KALUT_SUBSCRIBE_DB_NAME: landing_test
-      KALUT_SUBSCRIBE_DB_USER: root
     steps:
       - uses: actions/checkout@v4
       - name: Check PHP syntax and subscription responses
+        env:
+          KALUT_SUBSCRIBE_DB_HOST: 127.0.0.1;port=${{ job.services.mysql.ports[3306] }}
+          KALUT_SUBSCRIBE_DB_NAME: landing_test
+          KALUT_SUBSCRIBE_DB_USER: root
         shell: bash
         run: |
           php -l subscribe.php
